@@ -1,7 +1,7 @@
 // js/notes.js — Πλωτό σημειωματάριο (πολλαπλές σημειώσεις, drag, resize).
 
-import { createSyncStore } from './sync-store.js';
-import { fmtDateTime, showToast, makeDraggable, positionNear } from './ui.js';
+import { createSyncStore } from './sync-store.js?v=private1';
+import { fmtDateTime, showToast, makeDraggable, positionNear } from './ui.js?v=private1';
 
 const ROW_ID = 99;
 const LOCAL_KEY = 'todo_notes_v1';
@@ -74,6 +74,7 @@ function renderList() {
 }
 
 function autoSave() {
+  flushActive(); persist();
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
     flushActive(); persist(); renderList(); loadActiveIntoForm();

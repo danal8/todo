@@ -1,8 +1,8 @@
 // js/todos.js — Η κύρια λίστα εργασιών (λίστες + tasks + ημερομηνίες + φωτογραφίες).
 
-import { createSyncStore } from './sync-store.js';
-import { uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js';
-import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js';
+import { createSyncStore } from './sync-store.js?v=private1';
+import { displayPhoto, uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js?v=private1';
+import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js?v=private1';
 
 const ROW_ID = 1;
 const LOCAL_KEY = 'todo_bk';
@@ -322,7 +322,7 @@ function buildPhotoRow(task) {
 
   const previewImg = document.createElement('img');
   previewImg.style.cssText = 'max-width:80px;max-height:60px;border-radius:6px;border:1px solid #2e4444;display:' + (photoData ? 'block' : 'none');
-  if (photoData) previewImg.src = photoData;
+  if (photoData) displayPhoto(previewImg,photoData);
 
   const removeBtn = document.createElement('button'); removeBtn.className = 'photo-remove-btn'; removeBtn.type = 'button'; removeBtn.textContent = '🗑 Αφαίρεση';
   removeBtn.style.cssText = 'display:' + (photoData ? 'inline-flex' : 'none') + ';align-items:center;gap:4px;background:#3a1a1a;border:1px solid #7a1e1e;border-radius:6px;padding:5px 10px;color:#e74c3c;font-size:12px;cursor:pointer;margin-top:6px';
@@ -350,7 +350,7 @@ function buildPhotoRow(task) {
           const compressed = await compressImage(e.target.result);
           const url = await uploadPhoto(task.id, compressed);
           photoData = url; photoRemoved = false;
-          previewImg.src = url; previewImg.style.display = 'block';
+          displayPhoto(previewImg,url); previewImg.style.display = 'block';
           removeBtn.style.display = 'inline-flex'; cameraBtn.style.display = 'none';
           if (oldPhoto) deletePhoto(oldPhoto); // αντικαθιστούμε — καθαρίζουμε την παλιά
           resolve();
@@ -464,8 +464,8 @@ function renderTasks() {
     }
     if (task.photo && state.editingId !== task.id) {
       const pd = document.createElement('div'); pd.className = 'task-photo';
-      const pi = document.createElement('img'); pi.src = task.photo; pi.alt = 'Φωτογραφία';
-      pi.onclick = () => openLightbox(task.photo);
+      const pi = document.createElement('img'); displayPhoto(pi,task.photo); pi.alt = 'Φωτογραφία';
+      pi.onclick = () => pi.src && openLightbox(pi.src);
       pd.appendChild(pi); main.appendChild(pd);
     }
     if (task.done && task.completedAt && state.editingId !== task.id) {

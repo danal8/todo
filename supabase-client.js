@@ -6,69 +6,54 @@
 const SUPA_URL = 'https://odtbtugzilxsfqxlpofq.supabase.co';
 const SUPA_KEY = 'sb_publishable_ch-7C1ihpZRrxEhXFqV1xA_hXPwq61S';
 
-const HEADERS = {
-  apikey: SUPA_KEY,
-  Authorization: 'Bearer ' + SUPA_KEY,
-};
 
-export async function supaGet(rowId) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/tododata?id=eq.${rowId}&select=data`, {
-    headers: HEADERS,
-  });
-  if (!r.ok) throw new Error('supaGet failed: ' + r.status);
-  const j = await r.json();
-  return j && j.length > 0 ? j[0].data : null;
+let session, refreshing, timer;
+const owner='15bf2893-b196-4e8e-b1b1-b178a812e0b9';
+async function grant(type,body){
+ const r=await fetch(SUPA_URL+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const next=await r.json();
+ if(!r.ok||next.user?.id!==owner||!next.access_token) throw Error('Denied');
+ session=next;
+ clearTimeout(timer);
+ timer=setTimeout(()=>renew().catch(()=>location.reload()),Math.max(1000,(next.expires_in-60)*1000));
 }
-
-export async function supaSet(rowId, data) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/tododata?id=eq.${rowId}`, {
-    method: 'PATCH',
-    headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ data }),
-  });
-  if (!r.ok) {
-    const r2 = await fetch(`${SUPA_URL}/rest/v1/tododata`, {
-      method: 'POST',
-      headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ id: rowId, data }),
-    });
-    if (!r2.ok) throw new Error('supaSet failed: ' + r2.status);
-  }
+function renew(){return refreshing??=grant('refresh_token',{refresh_token:session.refresh_token}).finally(()=>refreshing=null)}
+export const login=(email,password)=>grant('password',{email,password});
+async function request(path,opts={}){
+ if(!session)throw Error('Locked');
+ if(session.expires_at*1000<Date.now()+30000)await renew();
+ const r=await fetch(SUPA_URL+path,{...opts,cache:'no-store',headers:{...opts.headers,apikey:SUPA_KEY,Authorization:'Bearer '+session.access_token}});
+ if(!r.ok)throw Error('HTTP '+r.status);
+ return r;
 }
-
-// ── Storage (φωτογραφίες) ──────────────────────────────────────────
-const PHOTO_BUCKET = 'todo';
-
-/**
- * Ανεβάζει ένα dataURL (base64) στο Storage bucket και επιστρέφει το δημόσιο URL.
- * Το path είναι μοναδικό ανά task ώστε να μην συγκρούονται uploads.
- */
-export async function uploadPhoto(taskId, dataUrl) {
-  const blob = await (await fetch(dataUrl)).blob();
-  const path = `task-${taskId}-${Date.now()}.jpg`;
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/${PHOTO_BUCKET}/${path}`, {
-    method: 'POST',
-    headers: { ...HEADERS, 'Content-Type': blob.type || 'image/jpeg' },
-    body: blob,
-  });
-  if (!r.ok) throw new Error('uploadPhoto failed: ' + r.status);
-  return `${SUPA_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${path}`;
+export async function logout(){clearTimeout(timer);try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(4500)})}finally{location.reload()}}
+export async function supaGet(id){
+ const rows=await (await request('/rest/v1/tododata?id=eq.'+id+'&select=data')).json();
+ return rows[0]?.data??null;
 }
-
-/** Διαγράφει μια φωτογραφία από το bucket με βάση το δημόσιο URL της. */
-export async function deletePhoto(publicUrl) {
-  if (!publicUrl || !publicUrl.includes(`/storage/v1/object/public/${PHOTO_BUCKET}/`)) return;
-  const path = publicUrl.split(`/storage/v1/object/public/${PHOTO_BUCKET}/`)[1];
-  if (!path) return;
-  try {
-    await fetch(`${SUPA_URL}/storage/v1/object/${PHOTO_BUCKET}/${path}`, {
-      method: 'DELETE',
-      headers: HEADERS,
-    });
-  } catch (e) { /* best-effort, δεν μπλοκάρουμε τον χρήστη αν αποτύχει */ }
+export async function supaSet(id,data,initial=false){
+ await request('/rest/v1/tododata?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution='+(initial?'ignore':'merge')+'-duplicates'},body:JSON.stringify({id,data})});
 }
-
-/** true αν το string είναι ήδη ένα base64 dataURL (παλιά φωτογραφία, πριν το Storage). */
-export function isLegacyBase64Photo(value) {
-  return typeof value === 'string' && value.startsWith('data:image');
+const photos=new Map(), base='/storage/v1/object/', legacy=SUPA_URL+base+'public/todo/';
+function file(value){
+ const name=value.startsWith(legacy)?value.slice(legacy.length):value;
+ if(!/^task-[a-z0-9_-]+\.jpg$/i.test(name))throw Error('Invalid image');
+ return name;
+}
+export function isLegacyBase64Photo(v){return /^data:image\/(jpeg|png|webp|gif);base64,/i.test(v)}
+export async function displayPhoto(img,value){
+ try{
+ if(isLegacyBase64Photo(value)){img.src=value;return}
+ const name=file(value);
+ if(!photos.has(name)) photos.set(name,request(base+'authenticated/todo/'+name).then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(e=>{photos.delete(name);throw e}));
+ img.src=await photos.get(name);
+ }catch{img.alt='Η φωτογραφία δεν φορτώθηκε'}
+}
+export async function uploadPhoto(id,url){
+ const blob=await (await fetch(url)).blob(),name='task-'+crypto.randomUUID()+'.jpg';
+ await request(base+'todo/'+name,{method:'POST',body:blob,headers:{'Content-Type':blob.type,'cache-control':'max-age=0'}});
+ return name;
+}
+export async function deletePhoto(value){
+ try{await request(base+'todo',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[file(value)]})})}catch{}
 }

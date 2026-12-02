@@ -8,9 +8,29 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="styles.css?v=20261202">
+<link rel="stylesheet" href="styles.css?v=private1">
 </head>
-<body>
+<body class="locked">
+<style>
+body.locked>:not(#gate){display:none!important}
+body:not(.locked)>#gate{display:none}
+#gate{min-height:100dvh;display:grid;place-items:center;padding:18px}
+#signin{width:min(100%,380px);padding:30px;background:#19212e;border:1px solid #324052;border-radius:20px;display:grid;gap:14px}
+#signin strong{padding:0;margin-bottom:10px}
+#signin input{background:#101722;color:white;width:100%;padding:13px;border:1px solid #435269;border-radius:10px;font-size:16px;min-width:0}
+#signin button,#exit{padding:12px;border:none;border-radius:10px;background:#77e3c6;color:#102923;font-weight:600}
+#signin button:disabled{opacity:.6}
+#signin #reveal,#exit{background:#263344;color:#cedbed;font-size:13px}
+#exit{margin-top:16px}
+#message{color:#ffb3b9;font-size:14px}
+@media(max-width:800px){#exit{grid-column:2;grid-row:1;justify-self:end;margin:0;padding:6px}#extras{grid-column:1/-1;justify-content:start;margin-top:6px}}
+</style>
+<section id="gate"><form id="signin" method="post" onsubmit="return false">
+<strong><i>✓</i> Todo</strong>
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Κωδικός πρόσβασης</label>
+<div style="display:flex;gap:6px"><input id="password" type="password" autocomplete="current-password" required><button id="reveal" type="button">Εμφάνιση</button></div>
+<button id="enter" disabled>Σύνδεση</button><div id="message" role="alert"></div></form></section>
 <div id="app" style="max-width:1200px;margin:0 auto">
 <aside><strong><i>✓</i> Todo</strong><small>ΟΙ ΛΙΣΤΕΣ ΜΟΥ</small>
 <div class="sync-bar">
@@ -19,7 +39,7 @@
 </div>
 
 <div class="lists-row" id="lists-row"></div>
-<div id="extras"></div></aside><main><header><div><div id="day"></div><h1 id="heading"></h1></div><div id="progress"></div></header><div class="add-panel" id="add-panel">
+<div id="extras"></div><button id="exit">Αποσύνδεση</button></aside><main><header><div><div id="day"></div><h1 id="heading"></h1></div><div id="progress"></div></header><div class="add-panel" id="add-panel">
   <div class="quick"><input id="inp-task" class="inp" type="text" placeholder="Νέα εργασία…" /><button id="add-panel-title" title="Ημερομηνία, ώρα και προτεραιότητα"><span id="add-panel-icon"></span>Επιλογές</button><button id="fast" onclick="document.getElementById('add-btn').click()" aria-label="Προσθήκη">＋<span> Προσθήκη</span></button></div><div id="add-panel-body"><div class="row">
     <select class="sel" id="sel-prio">
       <option value="low">🟢 Χαμηλή</option>
@@ -112,7 +132,7 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=20261202"></script>
+<script type="module" src="app.js?v=private1"></script>
 </body>
 </html>
 

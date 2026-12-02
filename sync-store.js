@@ -1,94 +1,43 @@
-// js/sync-store.js
-// Ένα επαναχρησιμοποιήσιμο "κατάστημα" δεδομένων με:
-//  - άμεση αποθήκευση σε localStorage (backup / offline)
-//  - debounced sync στη Supabase
-//  - flush-on-unload ώστε να μη χάνονται αλλαγές αν κλείσει η καρτέλα μέσα στο debounce window
-//  - retry με exponential backoff αν αποτύχει το sync
-//
-// Δεν ξέρει τίποτα για todos/notes/market — απλά συγχρονίζει JSON.
-
-import { supaGet, supaSet } from './supabase-client.js';
-
-const DEBOUNCE_MS = 900;
-
-export function createSyncStore({ rowId, localKey, onStatus }) {
-  let saveTimer = null;
-  let retryDelay = 1000;
-  let pending = null; // τελευταία εκκρεμής τιμή προς αποθήκευση
-
-  function setStatus(status, msg) {
-    if (onStatus) onStatus(status, msg);
-  }
-
-  async function load() {
-    setStatus('loading', 'Φόρτωση...');
-    try {
-      const raw = await supaGet(rowId);
-      if (raw !== null) {
-        let data = raw;
-        try { data = JSON.parse(raw); } catch (e) { /* already an object */ }
-        if (typeof data === 'string') {
-          try { data = JSON.parse(data); } catch (e) { data = null; }
-        }
-        setStatus('ok', 'Συγχρονισμένο ✓');
-        return data;
-      }
-    } catch (e) {
-      // πέφτουμε σε τοπικά δεδομένα
-    }
-    return loadLocal();
-  }
-
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem(localKey);
-      if (raw) {
-        setStatus('err', 'Offline — τοπικά δεδομένα');
-        return JSON.parse(raw);
-      }
-    } catch (e) { /* noop */ }
-    setStatus('err', 'Χωρίς δεδομένα');
-    return null;
-  }
-
-  function saveLocal(data) {
-    try { localStorage.setItem(localKey, JSON.stringify(data)); } catch (e) { /* quota etc */ }
-  }
-
-  async function flushNow() {
-    if (pending === null) return;
-    const data = pending;
-    pending = null;
-    setStatus('loading', 'Αποθήκευση...');
-    try {
-      await supaSet(rowId, JSON.stringify(data));
-      retryDelay = 1000;
-      setStatus('ok', 'Συγχρονισμένο ✓');
-    } catch (e) {
-      setStatus('err', 'Σφάλμα αποθήκευσης — επανάληψη...');
-      // exponential backoff retry, ξαναβάζουμε στην ουρά
-      pending = data;
-      setTimeout(() => { retryDelay = Math.min(retryDelay * 2, 30000); flushNow(); }, retryDelay);
-    }
-  }
-
-  function save(data) {
-    saveLocal(data);
-    pending = data;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(flushNow, DEBOUNCE_MS);
-  }
-
-  // Διασφαλίζει ότι αν ο χρήστης κλείσει την καρτέλα μέσα στο debounce window,
-  // δεν χάνεται η τελευταία αλλαγή.
-  window.addEventListener('beforeunload', () => {
-    if (pending !== null) {
-      clearTimeout(saveTimer);
-      // best-effort συγχρονισμένο flush μέσω sendBeacon δεν υποστηρίζεται από REST PATCH εύκολα,
-      // οπότε τουλάχιστον διασφαλίζουμε ότι το localStorage backup είναι fresh.
-      saveLocal(pending);
-    }
-  });
-
-  return { load, save, flushNow };
+import {supaGet,supaSet} from './supabase-client.js?v=private1';
+import {setSyncStatus} from './ui.js?v=private1';
+const dirty=new Set(),flushers=[];
+window.addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue=true}});
+export const flushAll=()=>Promise.all(flushers.map(f=>f()));
+export function createSyncStore({rowId,localKey}){
+ let pending,running,timer;
+ async function load(){
+   let raw=await supaGet(rowId);
+   const old=localStorage.getItem(localKey);
+   if(old){
+     // Preserve divergent copies privately before removing plaintext from this browser.
+     if(raw===null){await supaSet(rowId,old,true);raw=await supaGet(rowId)}
+     if(raw===null)throw Error('Migration failed');
+     if(raw!==old){
+       const backup=-Number('0x'+crypto.randomUUID().replaceAll('-','').slice(0,13));
+       const archive=JSON.stringify({source:localKey,data:old});
+       await supaSet(backup,archive,true);
+       if(await supaGet(backup)!==archive)throw Error('Backup failed');
+     }
+     if(localStorage.getItem(localKey)===old)localStorage.removeItem(localKey);
+   }
+   for(let i=0;i<2 && typeof raw==='string';i++)raw=JSON.parse(raw);
+   setSyncStatus('ok','Συγχρονισμένο ✓');return raw;
+ }
+ async function flushNow(){
+   clearTimeout(timer);
+   if(running){await running;return flushNow()}
+   if(pending===undefined)return;
+   const snapshot=pending;
+   running=supaSet(rowId,snapshot);
+   try{await running;if(pending===snapshot){pending=undefined;dirty.delete(rowId)}
+     if(!dirty.size)setSyncStatus('ok','Συγχρονισμένο ✓');
+   }catch(e){setSyncStatus('err','Δεν αποθηκεύτηκε · επανάληψη');timer=setTimeout(auto,5000);throw e}
+   finally{running=null}
+   if(pending!==undefined)return flushNow();
+ }
+ function auto(){flushNow().catch(()=>{})}
+ function save(data){pending=JSON.stringify(data);dirty.add(rowId);setSyncStatus('loading','Αποθήκευση…');clearTimeout(timer);timer=setTimeout(auto,300)}
+ flushers.push(flushNow);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)auto()});
+ return {load,save,flushNow};
 }
