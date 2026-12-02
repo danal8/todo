@@ -45,9 +45,9 @@ $('signin').onsubmit=async e=>{
  await openTodo();
 };
 async function openTodo(){
- $('restoring').hidden=true; $('signin').style.display='';
+ $('signin').style.display='none'; $('restoring').hidden=false;
  try{await boot();document.body.classList.remove('locked');renderTodos()}
- catch{document.body.classList.add('locked');$('message').textContent='Δεν φορτώθηκαν τα δεδομένα. Κάνε ανανέωση και δοκίμασε ξανά.'}
+ catch{document.body.classList.add('locked');$('restoring').textContent='Δεν φορτώθηκαν τα δεδομένα. Κάνε ανανέωση και δοκίμασε ξανά.'}
 };
 $('exit').onclick=async()=>{
  document.body.classList.add('locked');
@@ -58,10 +58,14 @@ window.addEventListener('pagehide',()=>document.body.classList.add('locked'));
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 
-if(hasSession()){
- $('signin').style.display='none';$('restoring').hidden=false;
- restore().then(openTodo).catch(()=>{
-   $('restoring').hidden=true;$('signin').style.display='';
-   $('message').textContent=hasSession()?'Δεν ήταν δυνατή η επανασύνδεση. Δοκίμασε ανανέωση.':'Η σύνδεση έληξε.';
- });
+function showLogin(message=''){
+ $('message').textContent=message;
+ $('restoring').hidden=true;
+ $('signin').style.display='';
 }
+if(hasSession()){
+ restore().then(openTodo).catch(()=>{
+   if(hasSession()) $('restoring').textContent='Δεν ήταν δυνατή η επανασύνδεση. Δοκίμασε ανανέωση.';
+   else showLogin('Η σύνδεση έληξε.');
+ });
+}else showLogin();

@@ -44,7 +44,7 @@ body:not(.locked)>#gate{display:none}
 .edit-row.buttons{display:grid;grid-template-columns:1fr 1fr}.buttons button{margin:0!important;padding:8px;font-size:13px;min-height:44px}
 }
 #signin div:has(>#password){position:relative}#signin #password{padding-right:48px}#password::-ms-reveal{display:none}#signin #reveal{position:absolute;right:2px;top:2px;background:none}#password[type=password]+button .slash{display:none}</style>
-<section id="gate"><span id="restoring" hidden role="status">Σύνδεση…</span><form id="signin" method="post" onsubmit="return false">
+<section id="gate"><span id="restoring" role="status">Φόρτωση…</span><form style="display:none" id="signin" method="post" onsubmit="return false">
 <strong><i>✓</i> Todo</strong>
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Κωδικός πρόσβασης</label>
@@ -151,8 +151,8 @@ body:not(.locked)>#gate{display:none}
   </div>
 </div>
 
-<script>if(sessionStorage.getItem('todo.auth.refresh.v1')){document.getElementById('signin').style.display='none';document.getElementById('restoring').hidden=false}</script>
-<script type="module" src="app.js?v=rows2"></script>
+
+<script type="module" src="app.js?v=gate3" onerror="document.getElementById('restoring').textContent='Δεν φορτώθηκε η εφαρμογή. Δοκίμασε ανανέωση.'"></script>
 </body>
 </html>
 
