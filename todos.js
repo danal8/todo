@@ -1,8 +1,8 @@
 // js/todos.js — Η κύρια λίστα εργασιών (λίστες + tasks + ημερομηνίες + φωτογραφίες).
 
-import { createSyncStore } from './sync-store.js?v=private1';
-import { displayPhoto, uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js?v=private1';
-import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js?v=private1';
+import { createSyncStore } from './sync-store.js?v=rows2';
+import { displayPhoto, uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js?v=rows2';
+import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js?v=rows2';
 
 const ROW_ID = 1;
 const LOCAL_KEY = 'todo_bk';
@@ -78,7 +78,7 @@ function getFiltered() {
 }
 
 function fmtDate(d) { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y}`; }
-function fmtTime(h, m) { if (!h) return ''; return `${h}:${m}`; }
+function fmtTime(h, m) { if (!h) return ''; return String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0'); }
 
 function clearDT() {
   document.getElementById('inp-date').value = '';
@@ -126,10 +126,7 @@ function renderLists() {
     b.className = 'list-tab' + (l === state.activeList ? ' active' : '');
     b.textContent = l; b.dataset.count=(state.tasks[l]||[]).filter(t=>!t.done).length;
     b.onclick = () => { state.activeList = l; state.filter = 'active'; document.getElementById('search-inp').value=''; persist(); render(); };
-    const eb = document.createElement('button');
-    eb.className = 'edit-pencil'; eb.textContent = '✎'; eb.title = 'Μετονομασία';
-    eb.onclick = e => { e.stopPropagation(); state.renamingList = l; render(); };
-    wrap.appendChild(b); wrap.appendChild(eb);
+    wrap.appendChild(b);
     row.appendChild(wrap);
   });
   if (state.addingList) {
@@ -151,18 +148,23 @@ function renderLists() {
     ab.className = 'list-tab add-list'; ab.textContent = '+'; ab.title = 'Νέα λίστα';
     ab.onclick = () => { state.addingList = true; render(); };
     row.appendChild(ab);
+    const menu=document.querySelector('#list-menu');
+    menu.hidePopover(); menu.replaceChildren();
+    const rename=document.createElement('button');
+    rename.textContent='Μετονομασία';rename.onclick=()=>{menu.hidePopover();state.renamingList=state.activeList;render()};
+    menu.append(rename);
     if (state.lists.length > 1) {
       const db = document.createElement('button');
-      db.className = 'list-tab del-list'; db.textContent = 'Διαγραφή λίστας';
+      db.className = 'danger'; db.textContent = 'Διαγραφή λίστας';
       db.onclick = () => {
-        if (!confirm(`Διαγραφή "${state.activeList}";`)) return;
+        if (!confirm(`Να διαγραφεί η λίστα «${state.activeList}» μαζί με όλες τις εργασίες της (${state.tasks[state.activeList].length});`)) return;
         const i = state.lists.indexOf(state.activeList);
         delete state.tasks[state.activeList];
         state.lists.splice(i, 1);
         state.activeList = state.lists[Math.max(0, i - 1)];
         persist(); render();
       };
-      row.appendChild(db);
+      menu.append(db);
     }
   }
   window.__todoExtraButtons && window.__todoExtraButtons(Object.assign(document.getElementById('extras'),{innerHTML:''}));
@@ -208,10 +210,10 @@ function renderSort() {
 // Native time-range editor (χρησιμοποιείται στο edit panel) — 2 πεδία ώρας + κουμπιά διάρκειας.
 function makeTimeRangeEditor(tsH, tsM, teH, teM) {
   const g = document.createElement('div'); g.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
-  const startInp = document.createElement('input'); startInp.type = 'time'; startInp.className = 'tinp';
+  const startInp=clock('Έναρξη');
   startInp.value = hmToTime(tsH, tsM);
   const sep = document.createElement('span'); sep.className = 'time-sep'; sep.textContent = '–';
-  const endInp = document.createElement('input'); endInp.type = 'time'; endInp.className = 'tinp';
+  const endInp=clock('Λήξη');
   endInp.value = hmToTime(teH, teM);
   const durWrap = document.createElement('div'); durWrap.className = 'dur-quick';
   [30, 60, 90].forEach(min => {
@@ -475,20 +477,9 @@ function renderTasks() {
       main.appendChild(cd);
     }
 
-    const actions = document.createElement('div'); actions.className = 'task-actions';
-    const calBtn = document.createElement('button');
-    calBtn.style.cssText = 'background:' + (task.gcal ? '#1a3a1a' : '#1e3a5f') + ';border:1px solid ' + (task.gcal ? '#2d6b2d' : '#1e4d7a') + ';border-radius:6px;padding:6px 8px;color:' + (task.gcal ? '#4ade80' : '#4a9eff') + ';cursor:pointer;font-size:15px;line-height:1;min-width:32px;text-align:center';
-    calBtn.textContent = task.gcal ? '✓' : '🗓';
-    calBtn.title = task.gcal ? 'Έχει προστεθεί' : 'Προσθήκη στο Google Calendar';
-    calBtn.onclick = () => { if (!task.gcal) addToCalendar(task); };
-
-    const editBtn = document.createElement('button');
-    editBtn.className = 'edit-btn' + (state.editingId === task.id ? ' active' : '');
-    editBtn.textContent = '✎'; editBtn.title = 'Επεξεργασία';
-    editBtn.onclick = () => { state.editingId = state.editingId === task.id ? null : task.id; render(); };
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'del-btn'; delBtn.title = 'Διαγραφή'; delBtn.textContent = '🗑';
+    const toggle=()=>{state.editingId=state.editingId===task.id?null:task.id;render()};
+    const delBtn=document.createElement('button');
+    delBtn.className='danger';delBtn.textContent='Διαγραφή';
     delBtn.onclick = () => {
       if (confirm(`Διαγραφή: "${task.text}"?`)) {
         if (task.photo && !isLegacyBase64Photo(task.photo)) deletePhoto(task.photo); // best-effort cleanup
@@ -501,14 +492,25 @@ function renderTasks() {
       }
     };
 
-    actions.appendChild(calBtn); actions.appendChild(editBtn); actions.appendChild(delBtn);
     cb.tabIndex=0;cb.setAttribute('role','checkbox');cb.setAttribute('aria-checked',!!task.done);cb.setAttribute('aria-label',task.text); cb.onkeydown=e=>{if(e.key===' '){e.preventDefault();cb.click()}};
  dot.textContent=({high:'Υψηλή',med:'Μέτρια',low:'Χαμηλή'})[task.prio];
- txt.onclick=()=>editBtn.click();
+ txt.tabIndex=0;txt.setAttribute('role','button');txt.setAttribute('aria-expanded',String(state.editingId===task.id));
+ txt.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}};
+ item.onclick=e=>{if(!e.target.closest('.cb,.task-photo,.edit-panel,a,button'))toggle()};
  if(task.date===today&&!task.allDay&&state.sort==='date'&&state.filter==='active') main.querySelector('.meta-date')?.remove();
- top.appendChild(cb); top.appendChild(dot); top.appendChild(main); top.appendChild(actions);
+ top.appendChild(cb); top.appendChild(dot); top.appendChild(main);
     item.appendChild(top);
-    if (state.editingId === task.id) item.appendChild(makeEditPanel(task));
+    if(state.editingId===task.id){
+      const panel=makeEditPanel(task),bar=panel.lastElementChild;
+      const cal=document.createElement('button');
+      cal.className='calendar';cal.textContent=task.gcal?'✓ Google Calendar':'Google Calendar';
+      cal.disabled=!!task.gcal;
+      let changed=false;
+      panel.oninput=panel.onchange=()=>{changed=true};
+      panel.addEventListener('click',e=>{if(e.target.closest('.dur-btn,.photo-remove-btn'))changed=true});
+      cal.onclick=()=>changed?showToast('Αποθήκευσε πρώτα τις αλλαγές','err'):addToCalendar(task);
+      bar.classList.add('buttons');bar.append(cal,delBtn);item.append(panel);
+    }
     list.appendChild(item);
   });
 }
@@ -570,7 +572,33 @@ export function render() {
   renderTasks();
 }
 
+function clock(label){
+  const box=document.createElement('span');box.className='clock24';
+  const caption=document.createElement('span');caption.textContent=label;box.append(caption);
+  function part(length,name){
+    const select=document.createElement('select');select.setAttribute('aria-label',label+' · '+name);
+    select.add(new Option('–',''));
+    for(let i=0;i<length;i++){const value=String(i).padStart(2,'0');select.add(new Option(value,value))}
+    return select;
+  }
+  const h=part(24,'Ώρα'),m=part(60,'Λεπτά');
+  h.onchange=()=>{m.value=h.value?(m.value||'00'):'';m.disabled=!h.value};
+  m.onchange=()=>{if(!m.value)m.value='00'};
+  box.append(h,':',m);
+  Object.defineProperty(box,'value',{get:()=>h.value?h.value+':'+m.value:'',set:v=>{
+    const [hour,minute]=String(v||'').split(':');h.value=hour?hour.padStart(2,'0'):'';m.value=minute||'';h.onchange();
+  }});
+  box.value='';return box;
+}
 export async function initTodos() {
+  for(const [id,label] of [['ts-time','Έναρξη'],['te-time','Λήξη']]){
+    const box=clock(label);box.id=id;document.getElementById(id).replaceWith(box);
+  }
+  document.getElementById('list-tools').onclick=e=>{
+    const menu=document.getElementById('list-menu'),r=e.currentTarget.getBoundingClientRect();
+    menu.style.left=Math.max(8,Math.min(r.left,innerWidth-200))+'px';
+    menu.style.top=Math.max(8,Math.min(r.bottom+5,innerHeight-116))+'px';
+  };
   document.getElementById('clear-btn').onclick = clearDT;
   document.getElementById('chk-allday').onchange = function () {
     const w = document.getElementById('time-wrap');

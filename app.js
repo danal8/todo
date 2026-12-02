@@ -1,9 +1,9 @@
 // js/app.js — Entry point. Συνδέει todos/notes/market και τα κοινά UI utilities.
 
-import { initLightbox } from './ui.js?v=private1';
-import { initTodos, render as renderTodos } from './todos.js?v=private1';
-import { initNotes, renderFabInto as renderNotesFab } from './notes.js?v=private1';
-import { initMarket, renderFabInto as renderMarketFab } from './market.js?v=private1';
+import { initLightbox } from './ui.js?v=rows2';
+import { initTodos, render as renderTodos } from './todos.js?v=rows2';
+import { initNotes, renderFabInto as renderNotesFab } from './notes.js?v=rows2';
+import { initMarket, renderFabInto as renderMarketFab } from './market.js?v=rows2';
 
 // Καθαρίζουμε τυχόν παλιό service worker (από προηγούμενη PWA προσπάθεια) χωρίς να αγγίξουμε δεδομένα.
 if ('serviceWorker' in navigator) {
@@ -26,13 +26,13 @@ async function boot() {
   await initTodos(); // τελευταίο, ώστε τα __todoExtraButtons να είναι έτοιμα όταν γίνει το πρώτο render
 }
 
-import {login,logout} from './supabase-client.js?v=private1';
-import {flushAll} from './sync-store.js?v=private1';
+import {login,logout,hasSession,restore} from './supabase-client.js?v=rows2';
+import {flushAll} from './sync-store.js?v=rows2';
 const $=id=>document.getElementById(id);
 $('reveal').onclick=()=>{
  const visible=$('password').type==='password';
  $('password').type=visible?'text':'password';
- $('reveal').textContent=visible?'Απόκρυψη':'Εμφάνιση';
+ $('reveal').setAttribute('aria-label',visible?'Απόκρυψη κωδικού':'Εμφάνιση κωδικού');
 };
 $('enter').disabled=false;
 $('signin').onsubmit=async e=>{
@@ -42,6 +42,10 @@ $('signin').onsubmit=async e=>{
  try{await login($('email').value.trim(),$('password').value)}
  catch{ $('message').textContent='Η σύνδεση απέτυχε. Έλεγξε τα στοιχεία σου και τη σύνδεση στο διαδίκτυο.';$('enter').disabled=false;return }
  $('signin').reset();
+ await openTodo();
+};
+async function openTodo(){
+ $('restoring').hidden=true; $('signin').style.display='';
  try{await boot();document.body.classList.remove('locked');renderTodos()}
  catch{document.body.classList.add('locked');$('message').textContent='Δεν φορτώθηκαν τα δεδομένα. Κάνε ανανέωση και δοκίμασε ξανά.'}
 };
@@ -53,3 +57,11 @@ $('exit').onclick=async()=>{
 window.addEventListener('pagehide',()=>document.body.classList.add('locked'));
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
+
+if(hasSession()){
+ $('signin').style.display='none';$('restoring').hidden=false;
+ restore().then(openTodo).catch(()=>{
+   $('restoring').hidden=true;$('signin').style.display='';
+   $('message').textContent=hasSession()?'Δεν ήταν δυνατή η επανασύνδεση. Δοκίμασε ανανέωση.':'Η σύνδεση έληξε.';
+ });
+}

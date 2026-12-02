@@ -24,12 +24,31 @@ body:not(.locked)>#gate{display:none}
 #exit{margin-top:16px}
 #message{color:#ffb3b9;font-size:14px}
 @media(max-width:800px){#exit{grid-column:2;grid-row:1;justify-self:end;margin:0;padding:6px}#extras{grid-column:1/-1;justify-content:start;margin-top:6px}}
-</style>
-<section id="gate"><form id="signin" method="post" onsubmit="return false">
+
+.list-title{display:flex;align-items:center;gap:6px}header>div:first-child{min-width:0}
+#list-tools,#list-menu button,.buttons button{border:0;border-radius:9px;min-height:42px;padding:10px 14px;font:600 14px "Segoe UI"}
+#list-tools{color:#b4c5dd;background:none;font-size:24px;padding:4px;width:42px;flex:none}
+#list-tools:hover,.calendar{background:#29394e;color:#bfddff}
+#list-menu{position:fixed;inset:auto;margin:0;width:188px;border-radius:14px;background:#202b3b;border:1px solid #435269;padding:6px;box-shadow:0 10px 36px #0006}
+#list-menu button{display:block;width:100%;text-align:left;color:white;background:none}
+#list-menu .danger{color:#ff9ba4}#list-menu button:hover{background:#334158}
+.buttons .danger{background:#bc3043;color:white;margin-left:auto}
+.task-item{cursor:pointer}.edit-panel{cursor:auto}.cb{position:relative}.cb:after{content:'';position:absolute;inset:-9px}
+.clock24{display:inline-grid;grid-template-columns:auto auto auto;align-items:center;gap:3px;color:#bcc9dc}
+.clock24>span{grid-column:1/-1;font-size:12px}
+.clock24 select{background:#202d40;color:white;border:1px solid #435269;border-radius:8px;font-size:16px;height:42px;min-width:50px}
+.clock24 select:disabled{opacity:.55}.time-sep,#time-wrap>span:first-child:not(.clock24){display:none}
+.edit-row:has(.clock24)>div,#time-wrap{max-width:100%;flex-wrap:wrap}
+@media(max-width:800px){
+.task-top{grid-template-columns:22px minmax(0,1fr) auto;gap:10px}.task-main{grid-column:2}.pdot{grid-column:3;grid-row:1;padding:4px 6px}.cb{align-self:center}.task-item{min-height:54px}
+.edit-row.buttons{display:grid;grid-template-columns:1fr 1fr}.buttons button{margin:0!important;padding:8px;font-size:13px;min-height:44px}
+}
+#signin div:has(>#password){position:relative}#signin #password{padding-right:48px}#password::-ms-reveal{display:none}#signin #reveal{position:absolute;right:2px;top:2px;background:none}#password[type=password]+button .slash{display:none}</style>
+<section id="gate"><span id="restoring" hidden role="status">Σύνδεση…</span><form id="signin" method="post" onsubmit="return false">
 <strong><i>✓</i> Todo</strong>
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Κωδικός πρόσβασης</label>
-<div style="display:flex;gap:6px"><input id="password" type="password" autocomplete="current-password" required><button id="reveal" type="button">Εμφάνιση</button></div>
+<div style="display:flex;gap:6px"><input id="password" type="password" autocomplete="current-password" required><button id="reveal" type="button" aria-label="Εμφάνιση κωδικού"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg></button></div>
 <button id="enter" disabled>Σύνδεση</button><div id="message" role="alert"></div></form></section>
 <div id="app" style="max-width:1200px;margin:0 auto">
 <aside><strong><i>✓</i> Todo</strong><small>ΟΙ ΛΙΣΤΕΣ ΜΟΥ</small>
@@ -39,7 +58,7 @@ body:not(.locked)>#gate{display:none}
 </div>
 
 <div class="lists-row" id="lists-row"></div>
-<div id="extras"></div><button id="exit">Αποσύνδεση</button></aside><main><header><div><div id="day"></div><h1 id="heading"></h1></div><div id="progress"></div></header><div class="add-panel" id="add-panel">
+<div id="extras"></div><button id="exit">Αποσύνδεση</button></aside><main><header><div><div id="day"></div><div class="list-title"><h1 id="heading"></h1><button id="list-tools" popovertarget="list-menu" aria-label="Ενέργειες λίστας">⋯</button><div popover id="list-menu"></div></div></div><div id="progress"></div></header><div class="add-panel" id="add-panel">
   <div class="quick"><input id="inp-task" class="inp" type="text" placeholder="Νέα εργασία…" /><button id="add-panel-title" title="Ημερομηνία, ώρα και προτεραιότητα"><span id="add-panel-icon"></span>Επιλογές</button><button id="fast" onclick="document.getElementById('add-btn').click()" aria-label="Προσθήκη">＋<span> Προσθήκη</span></button></div><div id="add-panel-body"><div class="row">
     <select class="sel" id="sel-prio">
       <option value="low">🟢 Χαμηλή</option>
@@ -132,7 +151,8 @@ body:not(.locked)>#gate{display:none}
   </div>
 </div>
 
-<script type="module" src="app.js?v=private1"></script>
+<script>if(sessionStorage.getItem('todo.auth.refresh.v1')){document.getElementById('signin').style.display='none';document.getElementById('restoring').hidden=false}</script>
+<script type="module" src="app.js?v=rows2"></script>
 </body>
 </html>
 

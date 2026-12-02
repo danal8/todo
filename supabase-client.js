@@ -7,12 +7,19 @@ const SUPA_URL = 'https://odtbtugzilxsfqxlpofq.supabase.co';
 const SUPA_KEY = 'sb_publishable_ch-7C1ihpZRrxEhXFqV1xA_hXPwq61S';
 
 
-let session, refreshing, timer;
+let session, refreshing, timer, leaving=false;
+const key='todo.auth.refresh.v1';
+export function hasSession(){return !!sessionStorage.getItem(key)}
+export function restore(){return grant('refresh_token',{refresh_token:sessionStorage.getItem(key)})}
 const owner='15bf2893-b196-4e8e-b1b1-b178a812e0b9';
 async function grant(type,body){
  const r=await fetch(SUPA_URL+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
  const next=await r.json();
- if(!r.ok||next.user?.id!==owner||!next.access_token) throw Error('Denied');
+ if(!r.ok||next.user?.id!==owner||!next.access_token||!next.refresh_token){
+   if(r.ok||[400,401,403].includes(r.status)) sessionStorage.removeItem(key);
+   throw Error('Denied');
+ }
+ if(!leaving)sessionStorage.setItem(key,next.refresh_token);
  session=next;
  clearTimeout(timer);
  timer=setTimeout(()=>renew().catch(()=>location.reload()),Math.max(1000,(next.expires_in-60)*1000));
@@ -26,7 +33,7 @@ async function request(path,opts={}){
  if(!r.ok)throw Error('HTTP '+r.status);
  return r;
 }
-export async function logout(){clearTimeout(timer);try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(4500)})}finally{location.reload()}}
+export async function logout(){leaving=true;sessionStorage.removeItem(key);clearTimeout(timer);try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(4500)})}finally{location.reload()}}
 export async function supaGet(id){
  const rows=await (await request('/rest/v1/tododata?id=eq.'+id+'&select=data')).json();
  return rows[0]?.data??null;
