@@ -2,8 +2,8 @@
 // ΣΗΜΑΝΤΙΚΗ ΔΙΟΡΘΩΣΗ: πριν συγχρονιζόταν ΜΟΝΟ σε localStorage (χανόταν μεταξύ συσκευών).
 // Τώρα χρησιμοποιεί το ίδιο sync-store με todos/notes, με δικό του row (id=98).
 
-import { createSyncStore } from './sync-store.js?v=rows2';
-import { escHtml, showToast, makeDraggable, positionNear } from './ui.js?v=rows2';
+import { createSyncStore } from './sync-store.js?v=remember4';
+import { escHtml, showToast, makeDraggable, positionNear } from './ui.js?v=remember4';
 
 const ROW_ID = 98;
 const LOCAL_KEY = 'todo_market_v1';

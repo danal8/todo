@@ -1,9 +1,9 @@
 // js/app.js — Entry point. Συνδέει todos/notes/market και τα κοινά UI utilities.
 
-import { initLightbox } from './ui.js?v=rows2';
-import { initTodos, render as renderTodos } from './todos.js?v=rows2';
-import { initNotes, renderFabInto as renderNotesFab } from './notes.js?v=rows2';
-import { initMarket, renderFabInto as renderMarketFab } from './market.js?v=rows2';
+import { initLightbox } from './ui.js?v=remember4';
+import { initTodos, render as renderTodos } from './todos.js?v=remember4';
+import { initNotes, renderFabInto as renderNotesFab } from './notes.js?v=remember4';
+import { initMarket, renderFabInto as renderMarketFab } from './market.js?v=remember4';
 
 // Καθαρίζουμε τυχόν παλιό service worker (από προηγούμενη PWA προσπάθεια) χωρίς να αγγίξουμε δεδομένα.
 if ('serviceWorker' in navigator) {
@@ -26,8 +26,8 @@ async function boot() {
   await initTodos(); // τελευταίο, ώστε τα __todoExtraButtons να είναι έτοιμα όταν γίνει το πρώτο render
 }
 
-import {login,logout,hasSession,restore} from './supabase-client.js?v=rows2';
-import {flushAll} from './sync-store.js?v=rows2';
+import {login,logout,hasSession,restore} from './supabase-client.js?v=remember4';
+import {flushAll} from './sync-store.js?v=remember4';
 const $=id=>document.getElementById(id);
 $('reveal').onclick=()=>{
  const visible=$('password').type==='password';

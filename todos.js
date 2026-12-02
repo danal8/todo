@@ -1,8 +1,8 @@
 // js/todos.js — Η κύρια λίστα εργασιών (λίστες + tasks + ημερομηνίες + φωτογραφίες).
 
-import { createSyncStore } from './sync-store.js?v=rows2';
-import { displayPhoto, uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js?v=rows2';
-import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js?v=rows2';
+import { createSyncStore } from './sync-store.js?v=remember4';
+import { displayPhoto, uploadPhoto, deletePhoto, isLegacyBase64Photo } from './supabase-client.js?v=remember4';
+import { pad, showToast, setSyncStatus, openLightbox, compressImage } from './ui.js?v=remember4';
 
 const ROW_ID = 1;
 const LOCAL_KEY = 'todo_bk';

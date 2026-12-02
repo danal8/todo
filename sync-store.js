@@ -1,5 +1,5 @@
-import {supaGet,supaSet} from './supabase-client.js?v=rows2';
-import {setSyncStatus} from './ui.js?v=rows2';
+import {supaGet,supaSet} from './supabase-client.js?v=remember4';
+import {setSyncStatus} from './ui.js?v=remember4';
 const dirty=new Set(),flushers=[];
 window.addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue=true}});
 export const flushAll=()=>Promise.all(flushers.map(f=>f()));

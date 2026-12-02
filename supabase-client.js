@@ -8,32 +8,48 @@ const SUPA_KEY = 'sb_publishable_ch-7C1ihpZRrxEhXFqV1xA_hXPwq61S';
 
 
 let session, refreshing, timer, leaving=false;
-const key='todo.auth.refresh.v1';
-export function hasSession(){return !!sessionStorage.getItem(key)}
-export function restore(){return grant('refresh_token',{refresh_token:sessionStorage.getItem(key)})}
+const key='todo.auth.refresh.v2',legacyKey='todo.auth.refresh.v1';
+// An empty value records explicit logout and blocks migration from stale tabs.
+if(localStorage.getItem(key)===null && sessionStorage.getItem(legacyKey))
+  localStorage.setItem(key,sessionStorage.getItem(legacyKey));
+sessionStorage.removeItem(legacyKey);
+window.addEventListener('storage',e=>{
+ if(e.storageArea===localStorage && (e.key===key || e.key===null) && !hasSession()){
+   leaving=true;session=null;clearTimeout(timer);
+   document.body.classList.add('locked');location.reload();
+ }
+});
+const exclusive=fn=>navigator.locks ? navigator.locks.request(key,fn) : fn();
+export function hasSession(){return !!localStorage.getItem(key)}
+export function restore(){return renew()}
 const owner='15bf2893-b196-4e8e-b1b1-b178a812e0b9';
 async function grant(type,body){
- const r=await fetch(SUPA_URL+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const r=await fetch(SUPA_URL+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),cache:'no-store'});
  const next=await r.json();
+ if(leaving || (type==='refresh_token' && body.refresh_token!==localStorage.getItem(key)))throw Error('Session changed');
  if(!r.ok||next.user?.id!==owner||!next.access_token||!next.refresh_token){
-   if(r.ok||[400,401,403].includes(r.status)) sessionStorage.removeItem(key);
+   if(r.ok||[400,401,403].includes(r.status)) localStorage.setItem(key,'');
    throw Error('Denied');
  }
- if(!leaving)sessionStorage.setItem(key,next.refresh_token);
+ if(!leaving)localStorage.setItem(key,next.refresh_token);
  session=next;
  clearTimeout(timer);
  timer=setTimeout(()=>renew().catch(()=>location.reload()),Math.max(1000,(next.expires_in-60)*1000));
 }
-function renew(){return refreshing??=grant('refresh_token',{refresh_token:session.refresh_token}).finally(()=>refreshing=null)}
-export const login=(email,password)=>grant('password',{email,password});
+function renew(){return refreshing??=exclusive(()=>{
+ const token=localStorage.getItem(key);
+ if(!token||leaving)throw Error('Signed out');
+ return grant('refresh_token',{refresh_token:token});
+}).finally(()=>refreshing=null)}
+export const login=(email,password)=>exclusive(()=>grant('password',{email,password}));
 async function request(path,opts={}){
- if(!session)throw Error('Locked');
- if(session.expires_at*1000<Date.now()+30000)await renew();
+ if(!session||(!hasSession()&&!leaving))throw Error('Locked');
+ if(!leaving && session.expires_at*1000<Date.now()+30000)await renew();
  const r=await fetch(SUPA_URL+path,{...opts,cache:'no-store',headers:{...opts.headers,apikey:SUPA_KEY,Authorization:'Bearer '+session.access_token}});
  if(!r.ok)throw Error('HTTP '+r.status);
  return r;
 }
-export async function logout(){leaving=true;sessionStorage.removeItem(key);clearTimeout(timer);try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(4500)})}finally{location.reload()}}
+export async function logout(){leaving=true;localStorage.setItem(key,'');clearTimeout(timer);try{await request('/auth/v1/logout?scope=local',{method:'POST',signal:AbortSignal.timeout(4500)})}finally{location.reload()}}
 export async function supaGet(id){
  const rows=await (await request('/rest/v1/tododata?id=eq.'+id+'&select=data')).json();
  return rows[0]?.data??null;
