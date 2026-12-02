@@ -4,26 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>To-Do Lists</title>
-<meta name="theme-color" content="#1e2a2a">
+<meta name="theme-color" content="#10141c">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261202">
 </head>
 <body>
 <div id="app" style="max-width:1200px;margin:0 auto">
-<h1>✅ To-Do Lists</h1>
+<aside><strong><i>✓</i> Todo</strong><small>ΟΙ ΛΙΣΤΕΣ ΜΟΥ</small>
 <div class="sync-bar">
   <div class="sync-dot loading" id="sync-dot"></div>
   <span id="sync-label">Σύνδεση...</span>
 </div>
 
 <div class="lists-row" id="lists-row"></div>
-<div class="add-panel" id="add-panel">
-  <h3 class="add-panel-title" id="add-panel-title"><span id="add-panel-icon">+</span> Νέα εργασία</h3>
-  <div id="add-panel-body">
-  <div class="row">
-    <input id="inp-task" class="inp" type="text" placeholder="Νέα εργασία..." />
+<div id="extras"></div></aside><main><header><div><div id="day"></div><h1 id="heading"></h1></div><div id="progress"></div></header><div class="add-panel" id="add-panel">
+  <div class="quick"><input id="inp-task" class="inp" type="text" placeholder="Νέα εργασία…" /><button id="add-panel-title" title="Ημερομηνία, ώρα και προτεραιότητα"><span id="add-panel-icon"></span>Επιλογές</button><button id="fast" onclick="document.getElementById('add-btn').click()" aria-label="Προσθήκη">＋<span> Προσθήκη</span></button></div><div id="add-panel-body"><div class="row">
     <select class="sel" id="sel-prio">
       <option value="low">🟢 Χαμηλή</option>
       <option value="med" selected>🟡 Μέτρια</option>
@@ -45,7 +42,7 @@
       </div>
     </span>
     <div class="allday-wrap"><input type="checkbox" id="chk-allday"/><label for="chk-allday">Ολοήμερο</label></div>
-    <button class="clear-btn" id="clear-btn">✕ Clear</button>
+    <button class="clear-btn" id="clear-btn">Εκκαθάριση</button>
     <button class="add-btn" id="add-btn">+ Προσθήκη</button>
   </div>
   </div>
@@ -57,14 +54,14 @@
     <button class="filter-btn" data-filter="done">Ολοκληρωμένες</button>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex:1;max-width:320px">
-    <input id="search-inp" class="inp" type="text" placeholder="🔍 Αναζήτηση..." style="padding:5px 10px;font-size:13px;height:32px" />
+    <input id="search-inp" class="inp" type="search" placeholder="Αναζήτηση στη λίστα" style="padding:5px 10px;font-size:13px;height:32px" />
   </div>
   <div class="sort-row">
     <button class="sort-btn" id="sort-date">📅 Ημ/νία</button>
     <button class="sort-btn" id="sort-prio">🚩 Προτεραιότητα</button>
   </div>
 </div>
-<div class="tasks-list" id="tasks-list"></div>
+<div class="tasks-list" id="tasks-list"></div></main>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -115,6 +112,7 @@
   </div>
 </div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=20261202"></script>
 </body>
 </html>
+

@@ -14,7 +14,7 @@ let state = {
   activeList: 'Γενικά',
   tasks: { 'Γενικά': [], 'Εργασία': [], 'Προσωπικά': [] },
   filter: 'active',
-  sort: 'none',
+  sort: 'date',
   sortDir: 1,
   renamingList: null,
   addingList: false,
@@ -51,6 +51,10 @@ function getSorted(tasks) {
   if (state.sort === 'date') {
     t.sort((a, b) => {
       const da = a.date || '9999', db = b.date || '9999';
+      if(da===db && a.date){
+        const time=t=>t.tsH!=='' && t.tsH!=null ? Number(t.tsH)*60+Number(t.tsM||0) : 1440;
+        return (time(a)-time(b))*state.sortDir;
+      }
       return (da < db ? -1 : da > db ? 1 : 0) * state.sortDir;
     });
   } else if (state.sort === 'prio') {
@@ -120,10 +124,10 @@ function renderLists() {
     wrap.style.cssText = 'display:inline-flex;align-items:center;gap:2px';
     const b = document.createElement('button');
     b.className = 'list-tab' + (l === state.activeList ? ' active' : '');
-    b.textContent = l;
-    b.onclick = () => { state.activeList = l; state.filter = 'all'; persist(); render(); };
+    b.textContent = l; b.dataset.count=(state.tasks[l]||[]).filter(t=>!t.done).length;
+    b.onclick = () => { state.activeList = l; state.filter = 'active'; document.getElementById('search-inp').value=''; persist(); render(); };
     const eb = document.createElement('button');
-    eb.className = 'edit-pencil'; eb.textContent = '✏️'; eb.title = 'Μετονομασία';
+    eb.className = 'edit-pencil'; eb.textContent = '✎'; eb.title = 'Μετονομασία';
     eb.onclick = e => { e.stopPropagation(); state.renamingList = l; render(); };
     wrap.appendChild(b); wrap.appendChild(eb);
     row.appendChild(wrap);
@@ -149,7 +153,7 @@ function renderLists() {
     row.appendChild(ab);
     if (state.lists.length > 1) {
       const db = document.createElement('button');
-      db.className = 'list-tab del-list'; db.textContent = '🗑 ' + state.activeList;
+      db.className = 'list-tab del-list'; db.textContent = 'Διαγραφή λίστας';
       db.onclick = () => {
         if (!confirm(`Διαγραφή "${state.activeList}";`)) return;
         const i = state.lists.indexOf(state.activeList);
@@ -161,13 +165,17 @@ function renderLists() {
       row.appendChild(db);
     }
   }
-  window.__todoExtraButtons && window.__todoExtraButtons(row);
+  window.__todoExtraButtons && window.__todoExtraButtons(Object.assign(document.getElementById('extras'),{innerHTML:''}));
 }
 
 function renderStats() {
   const tasks = state.tasks[state.activeList] || [];
   const done = tasks.filter(t => t.done).length;
-  document.getElementById('stats').innerHTML =
+  document.getElementById('heading').textContent=state.activeList;
+ document.getElementById('day').textContent=new Date().toLocaleDateString('el-GR',{weekday:'long',day:'numeric',month:'long'});
+ document.getElementById('progress').innerHTML='<b>'+done+' / '+tasks.length+'</b> ολοκληρώθηκαν<progress value="'+done+'" max="'+(tasks.length||1)+'"></progress>';
+ document.querySelectorAll('.filter-btn').forEach(b=>b.dataset.count=b.dataset.filter==='done'?done:tasks.length-done);
+ document.getElementById('stats').innerHTML =
     `<div class="stat">Σύνολο: <span>${tasks.length}</span></div>` +
     `<div class="stat">Εκκρεμείς: <span>${tasks.length - done}</span></div>` +
     `<div class="stat">Ολοκληρωμένες: <span>${done}</span></div>` +
@@ -191,8 +199,8 @@ function renderSort() {
   sd.classList.toggle('active', state.sort === 'date');
   sp.classList.toggle('active', state.sort === 'prio');
   const arr = state.sortDir === 1 ? ' ↑' : ' ↓';
-  sd.textContent = '📅 Ημ/νία' + (state.sort === 'date' ? arr : '');
-  sp.textContent = '🚩 Προτεραιότητα' + (state.sort === 'prio' ? arr : '');
+  sd.textContent = 'Ημερομηνία' + (state.sort === 'date' ? arr : '');
+  sp.textContent = 'Προτεραιότητα' + (state.sort === 'prio' ? arr : '');
   sd.onclick = () => { if (state.sort === 'date') state.sortDir *= -1; else { state.sort = 'date'; state.sortDir = 1; } render(); };
   sp.onclick = () => { if (state.sort === 'prio') state.sortDir *= -1; else { state.sort = 'prio'; state.sortDir = 1; } render(); };
 }
@@ -411,7 +419,13 @@ function renderTasks() {
     list.innerHTML = `<div class="empty">${state.filter === 'done' ? 'Καμία ολοκληρωμένη εργασία.' : 'Καμία εκκρεμής εργασία.'}</div>`;
     return;
   }
-  tasks.forEach(task => {
+  let previous;
+ const today=new Date().toLocaleDateString('sv-SE');
+ tasks.forEach(task => {
+ const group=!task.date?'Χωρίς ημερομηνία':task.date<today?'Εκπρόθεσμες':task.date===today?'Σήμερα':'Προσεχώς';
+ if(state.sort==='date'&&state.filter==='active'&&previous!==group){
+ const g=document.createElement('h2');g.textContent=previous=group;g.dataset.group=group;list.append(g);
+ }
     const item = document.createElement('div');
     item.className = 'task-item' + (task.done ? ' done' : '');
     const top = document.createElement('div'); top.className = 'task-top';
@@ -433,13 +447,13 @@ function renderTasks() {
       const meta = document.createElement('div'); meta.className = 'task-meta';
       if (task.date) {
         const s = document.createElement('span'); s.className = 'meta-date';
-        s.textContent = '📅 ' + fmtDate(task.date) + (task.allDay ? ' · Ολοήμερο' : '');
+        s.textContent = '' + fmtDate(task.date) + (task.allDay ? ' · Ολοήμερο' : '');
         meta.appendChild(s);
       }
       if (!task.allDay && task.tsH) {
         const s = document.createElement('span'); s.className = 'meta-time';
         const te = task.teH ? fmtTime(task.teH, task.teM) : '';
-        s.textContent = '🕐 ' + fmtTime(task.tsH, task.tsM) + (te ? ' – ' + te : '');
+        s.textContent = '◷ ' + fmtTime(task.tsH, task.tsM) + (te ? ' – ' + te : '');
         meta.appendChild(s);
       }
       main.appendChild(meta);
@@ -470,7 +484,7 @@ function renderTasks() {
 
     const editBtn = document.createElement('button');
     editBtn.className = 'edit-btn' + (state.editingId === task.id ? ' active' : '');
-    editBtn.textContent = '✏️'; editBtn.title = 'Επεξεργασία';
+    editBtn.textContent = '✎'; editBtn.title = 'Επεξεργασία';
     editBtn.onclick = () => { state.editingId = state.editingId === task.id ? null : task.id; render(); };
 
     const delBtn = document.createElement('button');
@@ -488,7 +502,11 @@ function renderTasks() {
     };
 
     actions.appendChild(calBtn); actions.appendChild(editBtn); actions.appendChild(delBtn);
-    top.appendChild(cb); top.appendChild(dot); top.appendChild(main); top.appendChild(actions);
+    cb.tabIndex=0;cb.setAttribute('role','checkbox');cb.setAttribute('aria-checked',!!task.done);cb.setAttribute('aria-label',task.text); cb.onkeydown=e=>{if(e.key===' '){e.preventDefault();cb.click()}};
+ dot.textContent=({high:'Υψηλή',med:'Μέτρια',low:'Χαμηλή'})[task.prio];
+ txt.onclick=()=>editBtn.click();
+ if(task.date===today&&!task.allDay&&state.sort==='date'&&state.filter==='active') main.querySelector('.meta-date')?.remove();
+ top.appendChild(cb); top.appendChild(dot); top.appendChild(main); top.appendChild(actions);
     item.appendChild(top);
     if (state.editingId === task.id) item.appendChild(makeEditPanel(task));
     list.appendChild(item);
@@ -525,7 +543,7 @@ function addToCalendar(task) {
 
 function addTask() {
   const txt = document.getElementById('inp-task').value.trim();
-  if (!txt) return;
+  if (!txt) { document.getElementById('inp-task').focus(); return; }
   const date = document.getElementById('inp-date').value || '';
   const allDay = document.getElementById('chk-allday').checked;
   const ts = timeToHM(!allDay ? document.getElementById('ts-time').value : '');
@@ -534,13 +552,18 @@ function addTask() {
   if (!state.tasks[state.activeList]) state.tasks[state.activeList] = [];
   state.tasks[state.activeList].unshift({ text: txt, prio, done: false, date, allDay, tsH: ts.h, tsM: ts.m, teH: te.h, teM: te.m, notes: '', id: Date.now() });
   document.getElementById('inp-task').value = '';
+  document.getElementById('sel-prio').value='med';
+  showToast('Η εργασία προστέθηκε');
   clearDT();
-  state.filter = 'all';
+  state.filter = 'active'; document.getElementById('search-inp').value='';
   persist(); render();
 }
 
 export function render() {
   renderLists();
+  const tabs=document.getElementById('lists-row'),active=tabs.querySelector('.active');
+  if(active && !state.addingList && !state.renamingList && tabs.scrollWidth>tabs.clientWidth)
+    tabs.scrollLeft+=active.getBoundingClientRect().left-tabs.getBoundingClientRect().left-(tabs.clientWidth-active.offsetWidth)/2;
   renderStats();
   renderFilters();
   renderSort();
@@ -568,7 +591,7 @@ export async function initTodos() {
   const addPanelIcon = document.getElementById('add-panel-icon');
   const addPanelBody = document.getElementById('add-panel-body');
   function updateAddPanelUI() {
-    addPanelIcon.textContent = addPanelOpen ? '−' : '+';
+    addPanelTitle.setAttribute("aria-expanded",String(addPanelOpen)); addPanelIcon.textContent = addPanelOpen ? '−' : '+';
     addPanelBody.style.display = addPanelOpen ? 'block' : 'none';
   }
   if (addPanelTitle) {
@@ -586,7 +609,8 @@ export async function initTodos() {
 
   const loaded = await store.load();
   if (loaded && loaded.lists && loaded.tasks) {
-    state = { ...state, ...loaded, renamingList: null, addingList: false, editingId: null, filter: 'active' };
+    state = { ...state, ...loaded, sort: loaded.sort === "prio" ? "prio":"date", renamingList: null, addingList: false, editingId: null, filter: 'active' };
   }
   render();
 }
+

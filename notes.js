@@ -98,7 +98,7 @@ export function renderFabInto(row, onToggle) {
   nb.className = 'notes-fab' + (state.open ? ' active' : '');
   nb.id = 'notes-fab'; nb.title = 'Σημειωματάριο';
   const badgeEl = document.createElement('span'); badgeEl.className = 'badge'; badgeEl.id = 'notes-badge';
-  nb.innerHTML = '📝 Σημειώσεις';
+  nb.innerHTML = 'Σημειώσεις';
   nb.appendChild(badgeEl);
   nb.onclick = () => toggle(onToggle);
   row.appendChild(nb);
@@ -144,3 +144,4 @@ export async function initNotes() {
     () => { state.dragged = true; }
   );
 }
+

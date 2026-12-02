@@ -121,7 +121,7 @@ export function renderFabInto(row, onToggle) {
   const mb = document.createElement('button');
   mb.className = 'market-fab' + (state.open ? ' active' : '');
   mb.id = 'market-fab'; mb.title = 'Λίστα Αγορών';
-  mb.textContent = '🛒 Αγορές';
+  mb.textContent = 'Αγορές';
   mb.onclick = () => toggle(onToggle);
   row.appendChild(mb);
 }
@@ -159,3 +159,4 @@ export async function initMarket() {
     () => { state.dragged = true; }
   );
 }
+
