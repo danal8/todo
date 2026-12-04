@@ -223,7 +223,7 @@ function makeTimeRangeEditor(tsH, tsM, teH, teM) {
   const box = document.createElement('div');
   box.className = 'appointment-time';
   box.innerHTML = `
-    <label>Ώρα <input type="text" inputmode="numeric" placeholder="09:30" autocomplete="off"></label>
+    <label>Ώρα <input type="text" inputmode="numeric" placeholder="π.χ. 930" autocomplete="off"></label>
     <button type="button" class="duration-toggle">+ Διάρκεια</button>
     <div class="duration-options" hidden>
       <button type="button" data-min="30">30′</button>
