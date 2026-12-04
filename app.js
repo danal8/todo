@@ -1,7 +1,7 @@
 // js/app.js — Entry point. Συνδέει todos/notes/market και τα κοινά UI utilities.
 
 import { initLightbox } from './ui.js?v=remember4';
-import { initTodos, render as renderTodos } from './todos.js?v=remember4';
+import { initTodos, render as renderTodos } from './todos.js?v=quicktime1';
 import { initNotes, renderFabInto as renderNotesFab } from './notes.js?v=remember4';
 import { initMarket, renderFabInto as renderMarketFab } from './market.js?v=remember4';
 

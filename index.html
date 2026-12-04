@@ -43,7 +43,16 @@ body:not(.locked)>#gate{display:none}
 .task-top{grid-template-columns:22px minmax(0,1fr) auto;gap:10px}.task-main{grid-column:2}.pdot{grid-column:3;grid-row:1;padding:4px 6px}.cb{align-self:center}.task-item{min-height:54px}
 .edit-row.buttons{display:grid;grid-template-columns:1fr 1fr}.buttons button{margin:0!important;padding:8px;font-size:13px;min-height:44px}
 }
-#signin div:has(>#password){position:relative}#signin #password{padding-right:48px}#password::-ms-reveal{display:none}#signin #reveal{position:absolute;right:2px;top:2px;background:none}#password[type=password]+button .slash{display:none}</style>
+#signin div:has(>#password){position:relative}#signin #password{padding-right:48px}#password::-ms-reveal{display:none}#signin #reveal{position:absolute;right:2px;top:2px;background:none}#password[type=password]+button .slash{display:none}
+.appointment-time,.duration-options,.appointment-time label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.appointment-time [hidden],.appointment-time[hidden],#time-wrap[hidden]{display:none!important}
+.appointment-time label,.appointment-time output{color:#bbd1da;font-size:13px}
+.appointment-time input,.appointment-time button{border:1px solid #435269;border-radius:8px;background:#202d40;color:#ecf5fa;padding:8px;min-height:40px}
+.appointment-time input{width:75px;font-size:17px;text-align:center;font-variant-numeric:tabular-nums}
+.appointment-time button[aria-pressed=true]{background:#77e3c6;color:#102923}
+.appointment-time output{white-space:nowrap;color:#77e3c6}
+@media(max-width:800px){.duration-options{flex-basis:100%}.appointment-time button,.appointment-time input{min-height:44px}}
+</style>
 <section id="gate"><span id="restoring" role="status">Φόρτωση…</span><form style="display:none" id="signin" method="post" onsubmit="return false">
 <strong><i>✓</i> Todo</strong>
 <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
@@ -69,17 +78,7 @@ body:not(.locked)>#gate{display:none}
   <div class="row">
     <span style="color:#aaa;font-size:13px">📅</span>
     <input id="inp-date" class="inp inp-date" type="date" />
-    <span id="time-wrap" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-      <span style="color:#aaa;font-size:13px">🕐</span>
-      <input type="time" class="tinp" id="ts-time" />
-      <span class="time-sep">–</span>
-      <input type="time" class="tinp" id="te-time" />
-      <div class="dur-quick">
-        <button type="button" class="dur-btn" data-min="30">+30</button>
-        <button type="button" class="dur-btn" data-min="60">+60</button>
-        <button type="button" class="dur-btn" data-min="90">+90</button>
-      </div>
-    </span>
+    <div id="time-wrap"></div>
     <div class="allday-wrap"><input type="checkbox" id="chk-allday"/><label for="chk-allday">Ολοήμερο</label></div>
     <button class="clear-btn" id="clear-btn">Εκκαθάριση</button>
     <button class="add-btn" id="add-btn">+ Προσθήκη</button>
@@ -152,7 +151,7 @@ body:not(.locked)>#gate{display:none}
 </div>
 
 
-<script type="module" src="app.js?v=remember4" onerror="document.getElementById('restoring').textContent='Δεν φορτώθηκε η εφαρμογή. Δοκίμασε ανανέωση.'"></script>
+<script type="module" src="app.js?v=quicktime1" onerror="document.getElementById('restoring').textContent='Δεν φορτώθηκε η εφαρμογή. Δοκίμασε ανανέωση.'"></script>
 </body>
 </html>
 

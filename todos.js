@@ -82,11 +82,10 @@ function fmtTime(h, m) { if (!h) return ''; return String(h).padStart(2,'0')+':'
 
 function clearDT() {
   document.getElementById('inp-date').value = '';
-  document.getElementById('ts-time').value = '';
-  document.getElementById('te-time').value = '';
+  newTaskTime.reset();
   document.getElementById('chk-allday').checked = false;
   const w = document.getElementById('time-wrap');
-  w.style.opacity = '1'; w.style.pointerEvents = 'auto';
+  w.hidden = false; w.style.opacity = '1'; w.style.pointerEvents = 'auto';
 }
 
 let addPanelOpen = false;
@@ -208,25 +207,104 @@ function renderSort() {
 }
 
 // Native time-range editor (χρησιμοποιείται στο edit panel) — 2 πεδία ώρας + κουμπιά διάρκειας.
+let newTaskTime;
+
+function normalizeTime(value) {
+  const raw = value.trim();
+  if (!raw) return '';
+  const match = raw.match(/^(\d{1,2}):(\d{2})$/) || raw.match(/^(\d{1,2})(\d{2})$/);
+  const hour = match ? match[1] : raw;
+  const minute = match ? match[2] : '00';
+  if (!/^\d{1,2}$/.test(hour) || Number(hour) > 23 || Number(minute) > 59) return null;
+  return hour.padStart(2, '0') + ':' + minute;
+}
+
 function makeTimeRangeEditor(tsH, tsM, teH, teM) {
-  const g = document.createElement('div'); g.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
-  const startInp=clock('Έναρξη');
-  startInp.value = hmToTime(tsH, tsM);
-  const sep = document.createElement('span'); sep.className = 'time-sep'; sep.textContent = '–';
-  const endInp=clock('Λήξη');
-  endInp.value = hmToTime(teH, teM);
-  const durWrap = document.createElement('div'); durWrap.className = 'dur-quick';
-  [30, 60, 90].forEach(min => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'dur-btn'; b.textContent = '+' + min;
-    b.onclick = () => {
-      if (!startInp.value) { showToast('Βάλε πρώτα ώρα έναρξης', 'err'); return; }
-      endInp.value = addMinutesToTime(startInp.value, min);
-    };
-    durWrap.appendChild(b);
+  const box = document.createElement('div');
+  box.className = 'appointment-time';
+  box.innerHTML = `
+    <label>Ώρα <input type="text" inputmode="numeric" placeholder="09:30" autocomplete="off"></label>
+    <button type="button" class="duration-toggle">+ Διάρκεια</button>
+    <div class="duration-options" hidden>
+      <button type="button" data-min="30">30′</button>
+      <button type="button" data-min="60">60′</button>
+      <button type="button" data-min="90">90′</button>
+      <button type="button" class="custom-end">Άλλη λήξη</button>
+      <label hidden>Λήξη <input type="text" inputmode="numeric" placeholder="10:00" autocomplete="off"></label>
+      <output aria-live="polite"></output>
+    </div>`;
+  const [start, end] = box.querySelectorAll('input');
+  const toggle = box.querySelector('.duration-toggle');
+  const options = box.querySelector('.duration-options');
+  const summary = box.querySelector('output');
+  const presets = box.querySelectorAll('[data-min]');
+  let duration = 0;
+  start.value = hmToTime(tsH, tsM);
+  end.value = hmToTime(teH, teM);
+
+  function update() {
+    const from = normalizeTime(start.value);
+    if (duration) end.value = from ? addMinutesToTime(from, duration) : '';
+    const to = normalizeTime(end.value);
+    summary.textContent = from && to ? from + ' – ' + to + (to < from ? ' (+1 ημέρα)' : '') : '';
+    presets.forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.min) === duration));
+    toggle.setAttribute('aria-expanded', String(!options.hidden));
+    toggle.textContent = options.hidden ? '+ Διάρκεια' : 'Χωρίς διάρκεια';
+  }
+  function collapse() {
+    duration = 0;
+    end.value = '';
+    options.hidden = end.parentElement.hidden = true;
+    update();
+  }
+  function changed() {
+    box.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  toggle.onclick = () => {
+    if (!options.hidden) collapse();
+    else { options.hidden = false; update(); }
+    changed();
+  };
+  presets.forEach(button => button.onclick = () => {
+    duration = Number(button.dataset.min);
+    end.parentElement.hidden = true;
+    update();
+    if (!start.value) start.focus();
+    changed();
   });
-  g.appendChild(startInp); g.appendChild(sep); g.appendChild(endInp); g.appendChild(durWrap);
-  g._start = startInp; g._end = endInp;
-  return g;
+  box.querySelector('.custom-end').onclick = () => {
+    duration = 0;
+    end.parentElement.hidden = false;
+    end.focus();
+    update();
+    changed();
+  };
+  for (const input of [start, end]) {
+    input.oninput = () => { input.setCustomValidity(''); update(); };
+    input.onblur = () => {
+      const time = normalizeTime(input.value);
+      if (time !== null) input.value = time;
+      update();
+    };
+  }
+  box.valid = () => {
+    for (const input of [start, end]) {
+      const time = normalizeTime(input.value);
+      const error = time === null ? 'Γράψε ώρα από 00:00 έως 23:59.' :
+        input === start && !time && (end.value || duration) ? 'Συμπλήρωσε ώρα έναρξης.' : '';
+      input.setCustomValidity(error);
+      if (error) { input.focus(); input.reportValidity(); return false; }
+      input.value = time;
+    }
+    update();
+    return true;
+  };
+  box.reset = () => { start.value = ''; start.setCustomValidity(''); end.setCustomValidity(''); collapse(); };
+  box._start = start;
+  box._end = end;
+  if (end.value) options.hidden = end.parentElement.hidden = false;
+  update();
+  return box;
 }
 
 function makeEditPanel(task) {
@@ -248,15 +326,17 @@ function makeEditPanel(task) {
   r2.appendChild(l2); r2.appendChild(di); r2.appendChild(adw);
 
   const r3 = document.createElement('div'); r3.className = 'edit-row';
-  const l3 = document.createElement('span'); l3.className = 'edit-label'; l3.textContent = 'Ώρα';
   const timeEditor = makeTimeRangeEditor(task.tsH, task.tsM, task.teH, task.teM);
+  const showTime = () => { timeEditor.hidden = adc.checked; };
+  adc.addEventListener('change', showTime);
+  showTime();
   const psel = document.createElement('select'); psel.className = 'esel';
   [{ v: 'low', t: '🟢 Χαμηλή' }, { v: 'med', t: '🟡 Μέτρια' }, { v: 'high', t: '🔴 Υψηλή' }].forEach(p => {
     const o = document.createElement('option'); o.value = p.v; o.textContent = p.t;
     if (p.v === task.prio) o.selected = true;
     psel.appendChild(o);
   });
-  r3.appendChild(l3); r3.appendChild(timeEditor); r3.appendChild(psel);
+  r3.appendChild(timeEditor); r3.appendChild(psel);
 
   const r4 = document.createElement('div'); r4.className = 'edit-row'; r4.style.alignItems = 'flex-start';
   const l4 = document.createElement('span'); l4.className = 'edit-label'; l4.style.paddingTop = '8px'; l4.textContent = 'Παρατηρήσεις';
@@ -271,13 +351,14 @@ function makeEditPanel(task) {
     const all = state.tasks[state.activeList];
     const t = all.find(t => t.id === task.id);
     if (!t) return;
+    if (!adc.checked && !timeEditor.valid()) return;
     saveB.disabled = true; saveB.textContent = 'Αποθήκευση...';
     try {
       const photo = await rPhoto.getPhotoData(); // περιμένει τυχόν εκκρεμές upload
       t.text = ti.value.trim() || t.text;
       t.date = di.value || '';
       t.allDay = adc.checked;
-      const ts = timeToHM(timeEditor._start.value), te = timeToHM(timeEditor._end.value);
+      const ts = timeToHM(adc.checked ? "" : timeEditor._start.value), te = timeToHM(adc.checked ? "" : timeEditor._end.value);
       t.tsH = ts.h; t.tsM = ts.m;
       t.teH = te.h; t.teM = te.m;
       t.prio = psel.value;
@@ -530,10 +611,14 @@ function addToCalendar(task) {
   } else {
     const d = task.date.replace(/-/g, '');
     const sh = task.tsH || '09', sm = task.tsM || '00';
-    const eh = task.teH || String(parseInt(sh) + 1).padStart(2, '0'), em = task.teM || '00';
+    const start = hmToTime(sh, sm);
+    const finish = hmToTime(task.teH, task.teM) || addMinutesToTime(start, 60);
+    const endDate = new Date(task.date + 'T12:00:00Z');
+    if (finish < start) endDate.setUTCDate(endDate.getUTCDate() + 1);
+    const endDay = endDate.toISOString().slice(0, 10).replace(/-/g, '');
     url = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
       + '&text=' + encodeURIComponent(task.text)
-      + '&dates=' + d + 'T' + sh + sm + '00/' + d + 'T' + eh + em + '00'
+      + '&dates=' + d + 'T' + sh + sm + '00/' + endDay + 'T' + finish.replace(':', '') + '00'
       + '&ctz=Europe/Athens'
       + (notes ? '&details=' + encodeURIComponent(notes) : '');
   }
@@ -548,8 +633,9 @@ function addTask() {
   if (!txt) { document.getElementById('inp-task').focus(); return; }
   const date = document.getElementById('inp-date').value || '';
   const allDay = document.getElementById('chk-allday').checked;
-  const ts = timeToHM(!allDay ? document.getElementById('ts-time').value : '');
-  const te = timeToHM(!allDay ? document.getElementById('te-time').value : '');
+  if (!allDay && !newTaskTime.valid()) return;
+  const ts = timeToHM(!allDay ? newTaskTime._start.value : '');
+  const te = timeToHM(!allDay ? newTaskTime._end.value : '');
   const prio = document.getElementById('sel-prio').value;
   if (!state.tasks[state.activeList]) state.tasks[state.activeList] = [];
   state.tasks[state.activeList].unshift({ text: txt, prio, done: false, date, allDay, tsH: ts.h, tsM: ts.m, teH: te.h, teM: te.m, notes: '', id: Date.now() });
@@ -572,28 +658,9 @@ export function render() {
   renderTasks();
 }
 
-function clock(label){
-  const box=document.createElement('span');box.className='clock24';
-  const caption=document.createElement('span');caption.textContent=label;box.append(caption);
-  function part(length,name){
-    const select=document.createElement('select');select.setAttribute('aria-label',label+' · '+name);
-    select.add(new Option('–',''));
-    for(let i=0;i<length;i++){const value=String(i).padStart(2,'0');select.add(new Option(value,value))}
-    return select;
-  }
-  const h=part(24,'Ώρα'),m=part(60,'Λεπτά');
-  h.onchange=()=>{m.value=h.value?(m.value||'00'):'';m.disabled=!h.value};
-  m.onchange=()=>{if(!m.value)m.value='00'};
-  box.append(h,':',m);
-  Object.defineProperty(box,'value',{get:()=>h.value?h.value+':'+m.value:'',set:v=>{
-    const [hour,minute]=String(v||'').split(':');h.value=hour?hour.padStart(2,'0'):'';m.value=minute||'';h.onchange();
-  }});
-  box.value='';return box;
-}
 export async function initTodos() {
-  for(const [id,label] of [['ts-time','Έναρξη'],['te-time','Λήξη']]){
-    const box=clock(label);box.id=id;document.getElementById(id).replaceWith(box);
-  }
+  newTaskTime = makeTimeRangeEditor();
+  document.getElementById('time-wrap').replaceChildren(newTaskTime);
   document.getElementById('list-tools').onclick=e=>{
     const menu=document.getElementById('list-menu'),r=e.currentTarget.getBoundingClientRect();
     menu.style.left=Math.max(8,Math.min(r.left,innerWidth-200))+'px';
@@ -602,18 +669,9 @@ export async function initTodos() {
   document.getElementById('clear-btn').onclick = clearDT;
   document.getElementById('chk-allday').onchange = function () {
     const w = document.getElementById('time-wrap');
-    w.style.opacity = this.checked ? '0.3' : '1';
+    w.hidden = this.checked; w.style.opacity = this.checked ? '0.3' : '1';
     w.style.pointerEvents = this.checked ? 'none' : 'auto';
   };
-
-  // Κουμπιά γρήγορης διάρκειας στο add-panel (+30/+60/+90 λεπτά από την ώρα έναρξης)
-  document.querySelectorAll('#add-panel .dur-btn').forEach(b => {
-    b.onclick = () => {
-      const st = document.getElementById('ts-time').value;
-      if (!st) { showToast('Βάλε πρώτα ώρα έναρξης', 'err'); return; }
-      document.getElementById('te-time').value = addMinutesToTime(st, parseInt(b.dataset.min, 10));
-    };
-  });
 
   const addPanelTitle = document.getElementById('add-panel-title');
   const addPanelIcon = document.getElementById('add-panel-icon');
